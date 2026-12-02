@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AHP 問卷分析</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: the results chapter of a thesis, live, dense and exact
+   IDEA a thesis results chapter: finding, chart, ruled tables, then method and appendix
+   PICTURE dumbbell chart of internal vs external global weights for the 15 sub-criteria
+   COLOUR white ground, ink, ultramarine #1d2bd8 internal, amber #c26a00 external, brick #c03a1c for CR failures and exclusions
+   TYPE Noto Serif TC 700 titles + Inter / Noto Sans TC text; formulas in serif italic
+   LAYOUT finding + figures across the top, wide dumbbell, ruled tables, respondent list, calculation detail, formulas */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--muted:light-dark(#5d6070,#a3a6b8);--line:light-dark(#dcdee6,#2a2c3d);--panel:light-dark(#f4f5f9,#151726);--int:light-dark(#1d2bd8,#8c96ff);--ext:light-dark(#c26a00,#ffb44d);--warn:light-dark(#c03a1c,#ff8a6b);--warn-soft:light-dark(#fdece7,#3a1a14)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(16px,3vw)}
+header{padding:28px 0 14px;border-bottom:1px solid var(--line)}
+h1{font:700 clamp(26px,3.6vw,36px)/1.15 "Noto Serif TC",serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 21px/1.3 "Noto Serif TC",serif;margin:0 0 6px}
+h3{font-size:16px;margin:18px 0 6px}
+p{margin:0 0 8px}
+.note{font-size:13px;color:var(--muted)}
+.nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px}
+.nav a{color:var(--int);text-decoration:none}
+.demo{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:10px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding:14px 0 10px}
+.controls label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+select,input[type=number]{font:inherit;font-size:16px;min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:8em}
+.btn{font:inherit;font-size:14px;min-height:42px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--int)}
+.btn.primary{background:var(--int);border-color:var(--int);color:var(--bg);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--int);outline-offset:2px}
+.msg{font-size:14px;color:var(--muted)}
+.exsum{font-size:14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.exsum b{color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));border-bottom:1px solid var(--line)}
+.kpi{padding:14px 12px 14px 0}
+.kpi b{display:block;font:600 clamp(24px,3vw,32px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--muted)}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--muted);margin:8px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.db,.axis{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 9.5em;gap:4px 12px;align-items:center}
+.axis{font-size:12px;color:var(--muted)}
+.axis div{display:flex;justify-content:space-between}
+.db .lab{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db .trk{position:relative;height:26px}
+.db .trk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.db .seg{position:absolute;top:50%;height:3px;margin-top:-1.5px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+.db .dot{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%}
+.db .dot.i{background:var(--int)}
+.db .dot.e{background:var(--ext)}
+.db .val{font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.db .val .i{color:var(--int)}
+.db .val .e{color:var(--ext)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;white-space:nowrap}
+th{font-weight:600;background:var(--panel)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.bad{color:var(--warn);font-weight:600}
+tr.out td{color:var(--muted)}
+tr.out td.st{color:var(--warn)}
+tr.foot td{background:var(--panel);font-weight:500}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+.toolbar label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--int)}
+.math{font:italic 17px/1.9 "Times New Roman","Noto Serif TC",serif;background:var(--panel);border-radius:8px;padding:10px 16px;margin:8px 0;overflow-x:auto;white-space:nowrap}
+.math sub,.math sup{font-size:.7em}
+.big{font-size:1.4em;vertical-align:-.12em;font-style:normal}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.25;margin:0 3px}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 4px}
+.steps{display:grid;gap:4px;padding-left:20px;margin:6px 0}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 28px}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+code{background:var(--panel);border-radius:4px;padding:1px 5px;font-size:13px}
+footer{padding:20px 0 40px;font-size:13px;color:var(--muted)}
+@media(max-width:640px){.db,.axis{grid-template-columns:minmax(0,7em) minmax(0,1fr) 7.5em}.db .lab{font-size:13px}table{font-size:13px}th,td{padding:6px}.math{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<h1 id="headline">AHP 問卷群體分析</h1>
+<p class="note" id="sub">載入中…</p>
+<nav class="nav"><a href="#sec-chart">權重比較</a><a href="#sec-cons">構面權重</a><a href="#sec-global">整體權重</a><a href="#sec-local">局部權重</a><a href="#sec-resp">個別問卷與排除</a><a href="#sec-detail">計算明細</a><a href="#sec-formula">公式說明</a></nav>
+<div class="demo" id="demo" hidden>這是展示資料（隨機產生）。在程式開頭填入回收程式網址後，會改讀正式問卷資料。</div>
+</header>
+<div class="wrap">
+<div class="controls">
+<label>CR &gt; 0.1 的處理<select id="rule"><option value="part">(b) 只剔除不合格的那一部分</option><option value="whole">(a) 任一部分不合格即整份剔除</option><option value="none">不剔除（全部納入）</option></select></label>
+<label>填寫時間至少（秒）<input type="number" id="minDur" min="0" step="30" value="0"></label>
+<button class="btn" id="reload" type="button">重新讀取資料</button>
+<button class="btn primary" id="dl" type="button">下載分析結果（CSV）</button>
+<span class="msg" id="msg" role="status"></span>
+</div>
+<div class="exsum" id="exsum"></div>
+<div class="kpis" id="kpis"></div>
+
+<section id="sec-chart">
+<h2>次準則整體權重：內部人員與外部客戶</h2>
+<p class="note">依全體權重排序。兩點距離越遠，代表內外部看法差異越大。計算方式見最下方「公式說明」。</p>
+<div class="legend"><span><i style="background:var(--int)"></i>內部人員</span><span><i style="background:var(--ext)"></i>外部客戶</span></div>
+<div class="axis"><span></span><div id="axisTicks"></div><span></span></div>
+<div id="dumbbell"></div>
+</section>
+
+<section id="sec-cons"><h2>構面權重</h2><div class="scroll"><table id="tCons"></table></div></section>
+
+<section id="sec-global">
+<h2>次準則整體權重與排名差異</h2>
+<p class="note">排名差 = 內部排名 − 外部排名。正值代表內部人員把該項看得比客戶低，負值代表內部看得比客戶高。權重相同時排名並列。</p>
+<div class="scroll"><table id="tGlobal"></table></div>
+</section>
+
+<section id="sec-local"><h2>各構面的次準則局部權重</h2><div class="grid2" id="locals"></div></section>
+
+<section id="sec-resp">
+<h2>個別問卷與排除</h2>
+<p>取消勾選即排除整份問卷，所有權重會立即重算。你的勾選會保存在這台電腦的瀏覽器裡，下次開啟仍然有效，但<b>只影響你自己的畫面</b>。若要讓所有人看到的結果都一致，請在 Google 試算表 responses 工作表最右邊新增一欄 <code>exclude</code>，在要排除的那一列填 <code>Y</code>，再按「重新讀取資料」。</p>
+<div class="toolbar">
+<label>顯示<select id="view"><option value="all">全部</option><option value="內部人員">只看內部人員</option><option value="外部客戶">只看外部客戶</option><option value="fail">只看有 CR &gt; 0.1 的</option><option value="out">只看已排除的</option></select></label>
+<button class="btn" id="exFail" type="button">排除所有 CR 不合格的問卷</button>
+<button class="btn" id="incAll" type="button">恢復全部勾選</button>
+<button class="btn" id="copyEx" type="button">複製排除清單</button>
+</div>
+<div class="scroll"><table id="tResp"></table></div>
+</section>
+
+<section id="sec-detail">
+<h2>計算明細</h2>
+<p class="note">選擇群體與比較組，檢視幾何平均後的群體判斷矩陣、權重與一致性檢定的每個數值，可作為論文附錄的計算範例。</p>
+<div class="toolbar">
+<label>群體<select id="dG"><option>全體</option><option>內部人員</option><option>外部客戶</option></select></label>
+<label>比較組<select id="dM"></select></label>
+</div>
+<div id="detail"></div>
+</section>
+
+<section id="sec-formula">
+<h2>公式說明</h2>
+<div class="cols2">
+<div>
+<h3>1. 成對比較矩陣</h3>
+<p>受訪者就同一組內的 <i>m</i> 項準則兩兩比較，形成 <i>m</i> × <i>m</i> 的矩陣 <i>A</i>：</p>
+<div class="math">A = [ a<sub>ij</sub> ]，a<sub>ii</sub> = 1，a<sub>ji</sub> = <span class="frac"><span>1</span><span>a<sub>ij</sub></span></span></div>
+<p>本問卷採用五個尺度，a<sub>ij</sub> ∈ {1/9, 1/7, 1/5, 1/3, 1, 3, 5, 7, 9}。左側準則較重要時 a<sub>ij</sub> &gt; 1，右側較重要時 a<sub>ij</sub> &lt; 1。構面層 <i>m</i> = 5（10 題），各構面的次準則 <i>m</i> = 3（各 3 題）。</p>
+<h3>2. 群體整合：判斷值幾何平均（AIJ）</h3>
+<p>同一群體內 <i>n</i> 位納入的受訪者，對每一題取幾何平均，得到群體判斷矩陣（Aczél &amp; Saaty, 1983; Forman &amp; Peniwati, 1998）：</p>
+<div class="math">a<sub>ij</sub><sup>G</sup> = ( <span class="big">∏</span><sub>k=1</sub><sup>n</sup> a<sub>ij</sub><sup>(k)</sup> )<sup>1/n</sup>，a<sub>ji</sub><sup>G</sup> = <span class="frac"><span>1</span><span>a<sub>ij</sub><sup>G</sup></span></span></div>
+<p>全體、內部人員、外部客戶三個群體各自計算一次。幾何平均能保留矩陣的倒數性質，這是 AHP 群體決策採用幾何平均而不用算術平均的原因。</p>
+<h3>3. 權重：特徵向量法</h3>
+<p>求解群體矩陣的最大特徵值 λ<sub>max</sub> 與對應的特徵向量 <i>w</i>，並正規化使權重總和為 1（Saaty, 1980）：</p>
+<div class="math">A<sup>G</sup> <i>w</i> = λ<sub>max</sub> <i>w</i>，<span class="big">Σ</span><sub>i</sub> w<sub>i</sub> = 1</div>
+<p>本頁以冪次法（power method）迭代求解：</p>
+<div class="math"><i>w</i><sup>(t+1)</sup> = <span class="frac"><span>A<sup>G</sup> <i>w</i><sup>(t)</sup></span><span>‖ A<sup>G</sup> <i>w</i><sup>(t)</sup> ‖<sub>1</sub></span></span>，λ<sub>max</sub> = <span class="frac"><span>1</span><span>m</span></span> <span class="big">Σ</span><sub>i</sub> <span class="frac"><span>( A<sup>G</sup> <i>w</i> )<sub>i</sub></span><span>w<sub>i</sub></span></span></div>
+</div>
+<div>
+<h3>4. 一致性檢定</h3>
+<div class="math">CI = <span class="frac"><span>λ<sub>max</sub> − m</span><span>m − 1</span></span>，CR = <span class="frac"><span>CI</span><span>RI</span></span></div>
+<p>隨機指標 RI 取 Saaty（1980）的值：<i>m</i> = 3 時 0.58，<i>m</i> = 5 時 1.12。CR ≦ 0.1 視為判斷具一致性。個別問卷的 CR 用受訪者自己的矩陣計算；群體 CR 用整合後的矩陣 A<sup>G</sup> 計算。</p>
+<h3>5. 整體權重</h3>
+<p>次準則的整體權重等於所屬構面的權重乘以該次準則在構面內的局部權重：</p>
+<div class="math">g<sub>ij</sub> = W<sub>i</sub> × w<sub>ij</sub>，<span class="big">Σ</span><sub>i</sub> <span class="big">Σ</span><sub>j</sub> g<sub>ij</sub> = 1</div>
+<p>W<sub>i</sub> 為構面 <i>i</i> 的群體權重，w<sub>ij</sub> 為構面 <i>i</i> 內次準則 <i>j</i> 的群體局部權重。</p>
+<h3>6. 納入規則</h3>
+<ol class="steps">
+<li>試算表 <code>exclude</code> 欄為 Y、你在本頁手動取消勾選、或填寫秒數低於設定值的問卷，整份不納入。</li>
+<li>規則 (b)：某一組的 CR &gt; 0.1 時，只有該組不納入，其他組照常計算。各組的納入份數 <i>n</i> 因此可能不同，表格中逐一列出。</li>
+<li>規則 (a)：任一組 CR &gt; 0.1，整份不納入。</li>
+<li>不剔除：所有判斷全部納入，可用來檢驗結果對剔除規則是否敏感。</li>
+</ol>
+</div>
+</div>
+</section>
+</div>
+<footer class="wrap">本頁只讀取問卷編號、受訪者類別、填寫秒數、排除標記與成對比較判斷值，不含基本資料、開放題與聯絡方式。群體樣本數少於 3 時，結果僅供參考。</footer>
+
+<script>
+{
+/* ===== 設定：貼上「回收問卷」Apps Script 的網頁應用程式網址（結尾 /exec） ===== */
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyxHt7bgKLDnEUVwt6NVpkl2QpsG2sDGUCFBB43LFgHxiRePW5Y4jSLGexY90Nl480/exec';
+/* 留空 = 展示模式，使用隨機產生的資料 */
+
+const RI={3:0.58,4:0.90,5:1.12};
+const MATS=[
+{id:'構面',items:['品質','交期','價格／成本','技術','服務'],q0:1},
+{id:'品質',items:['Q1 產品可靠性與穩定性','Q2 資料完整性與保護能力','Q3 品質一致性與缺陷預防'],q0:11},
+{id:'交期',items:['D1 主控硬體開發與上市效率','D2 韌體開發時程與交期準確性','D3 供貨穩定度'],q0:14},
+{id:'價格／成本',items:['C1 Controller 成本','C2 整體 BOM 成本','C3 開發與生命週期成本'],q0:17},
+{id:'技術',items:['T1 規格設計彈性','T2 相容性與互通性','T3 客製化與擴充能力'],q0:20},
+{id:'服務',items:['S1 客戶支援、導入服務','S2 硬體、韌體技術支持與問題解決','S3 產品售後服務'],q0:23}];
+MATS.forEach(m=>{m.pairs=[];let q=m.q0;for(let i=0;i<m.items.length;i++)for(let j=i+1;j<m.items.length;j++)m.pairs.push([i,j,q++])});
+const GROUPS=['內部人員','外部客戶','全體'];
+const KEY='ahp-analysis-manual-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const pct=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const short=s=>s.split(' ')[0];
+let RESP=[],LAST=null,FETCHED='',manual=new Set();
+try{manual=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+const saveManual=()=>{try{localStorage.setItem(KEY,JSON.stringify([...manual]))}catch(e){}};
+
+function eig(A){const n=A.length;let w=Array(n).fill(1/n);
+  for(let t=0;t<300;t++){const x=A.map(r=>r.reduce((s,a,k)=>s+a*w[k],0));const S=x.reduce((a,b)=>a+b,0);w=x.map(v=>v/S)}
+  const Aw=A.map(r=>r.reduce((s,a,k)=>s+a*w[k],0));const lam=Aw.reduce((s,v,i)=>s+v/w[i],0)/n;
+  const ci=n>2?(lam-n)/(n-1):0;return {w,lam,ci,cr:n>2?Math.max(0,ci/RI[n]):0}}
+function matrix(m,get){const n=m.items.length,A=[...Array(n)].map(()=>Array(n).fill(1));
+  for(const [i,j,q] of m.pairs){const a=get(q);if(!(a>0))return null;A[i][j]=a;A[j][i]=1/a}return A}
+
+function parse(data){
+  const H=data.headers||[],col={};H.forEach((h,i)=>{const mm=/^q(\d\d)_/.exec(h);if(mm)col[+mm[1]]=i;col[h]=i});
+  FETCHED=data.fetched||'';
+  RESP=(data.rows||[]).map(r=>{const o={no:r[col.no],id:String(col.id!=null?r[col.id]:'#'+r[col.no]),group:r[col.group],dur:+r[col.duration_sec]||0,sheetEx:/^(y|yes|是|1|v)$/i.test(String(col.exclude!=null?r[col.exclude]:'').trim()),parts:{}};
+    MATS.forEach(m=>{const A=matrix(m,q=>+r[col[q]]);o.parts[m.id]=A?Object.assign({A},eig(A)):null});return o}).filter(o=>o.no!=null&&o.no!=='');
+}
+const failParts=o=>MATS.filter(m=>!o.parts[m.id]||o.parts[m.id].cr>0.1).map(m=>m.id);
+function whyOut(o){
+  if(o.sheetEx)return '試算表標記排除';
+  if(manual.has(o.id))return '手動排除';
+  const md=+$('minDur').value||0;if(o.dur<md)return `填寫 ${o.dur} 秒，低於 ${md} 秒`;
+  if($('rule').value==='whole'&&failParts(o).length)return 'CR 不合格（規則 a）';
+  return '';
+}
+function included(o,m){if(whyOut(o))return false;const p=o.parts[m.id];if(!p)return false;return $('rule').value!=='part'||p.cr<=0.1}
+function aggregate(g,m){
+  const rs=RESP.filter(o=>(g==='全體'||o.group===g)&&included(o,m));
+  if(!rs.length)return {n:0};
+  const n=m.items.length,A=[...Array(n)].map(()=>Array(n).fill(1));
+  for(const [i,j] of m.pairs){const gm=Math.exp(rs.reduce((s,o)=>s+Math.log(o.parts[m.id].A[i][j]),0)/rs.length);A[i][j]=gm;A[j][i]=1/gm}
+  return Object.assign({n:rs.length,A,ids:rs.map(o=>'#'+o.no)},eig(A));
+}
+const rankOf=arr=>arr.map(v=>v==null?null:1+arr.filter(x=>x!=null&&x>v+1e-12).length);
+function compute(){const R={};GROUPS.forEach(g=>{R[g]={};MATS.forEach(m=>R[g][m.id]=aggregate(g,m));const c=R[g]['構面'];
+  R[g].global=MATS.slice(1).flatMap((m,ci)=>{const l=R[g][m.id];return m.items.map((_,i)=>c.w&&l.w?c.w[ci]*l.w[i]:null)})});return R}
+
+function render(){
+  const R=compute();LAST=R;const subs=MATS.slice(1).flatMap(m=>m.items);
+  const outs=RESP.map(o=>[o,whyOut(o)]).filter(x=>x[1]);
+  const cnt=g=>RESP.filter(o=>o.group===g).length;
+  const by=k=>outs.filter(x=>x[1].startsWith(k)).length;
+  const partOut=$('rule').value==='part'?RESP.filter(o=>!whyOut(o)).reduce((s,o)=>s+failParts(o).length,0):0;
+  $('exsum').innerHTML=`目前整份排除 <b>${outs.length}</b> 份（試算表標記 ${by('試算表')}、手動 ${by('手動')}、填寫過快 ${by('填寫')}、CR 規則 a ${by('CR')}）`+($('rule').value==='part'?`；另有 <b>${partOut}</b> 個比較組因 CR &gt; 0.1 未納入（規則 b）。`:'。');
+  const gAll=R['全體'].global,order=subs.map((s,i)=>i).sort((a,b)=>(gAll[b]??-1)-(gAll[a]??-1)),top=order[0];
+  $('headline').textContent=RESP.length&&gAll[top]!=null?`全體最重視「${subs[top]}」，整體權重 ${pct(gAll[top])}`:'AHP 問卷群體分析';
+  $('sub').textContent=`資料讀取時間 ${FETCHED?new Date(FETCHED).toLocaleString('zh-TW'):'—'}；規則：${$('rule').selectedOptions[0].text}`;
+  $('kpis').innerHTML=[[RESP.length,'回收份數'],[cnt('內部人員'),'內部人員'],[cnt('外部客戶'),'外部客戶'],[RESP.filter(o=>failParts(o).length).length,'有 CR > 0.1 的問卷'],[R['內部人員']['構面'].n+' / '+R['外部客戶']['構面'].n,'構面層納入（內／外）']].map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+  const gi=R['內部人員'].global,ge=R['外部客戶'].global;
+  const mx=Math.max(0.05,...gi.filter(x=>x!=null),...ge.filter(x=>x!=null)),scale=Math.ceil(mx*20)/20;
+  $('axisTicks').innerHTML=[0,.25,.5,.75,1].map(f=>`<span>${(f*scale*100).toFixed(0)}%</span>`).join('');
+  $('dumbbell').innerHTML=RESP.length?order.map(k=>{const a=gi[k],b=ge[k],x=v=>(v/scale*100).toFixed(2)+'%';
+    const seg=a!=null&&b!=null?`<div class="seg" style="left:${x(Math.min(a,b))};width:${(Math.abs(a-b)/scale*100).toFixed(2)}%"></div>`:'';
+    return `<div class="db"><span class="lab" title="${esc(subs[k])}">${esc(subs[k])}</span><div class="trk">${seg}${a!=null?`<div class="dot i" style="left:${x(a)}"></div>`:''}${b!=null?`<div class="dot e" style="left:${x(b)}"></div>`:''}</div><span class="val"><span class="i">${pct(a)}</span> ／ <span class="e">${pct(b)}</span></span></div>`}).join(''):'<p class="note">尚無資料。</p>';
+
+  const head=`<tr><th></th>${GROUPS.map(g=>`<th class="n">${g}</th><th class="n">排名</th>`).join('')}</tr>`;
+  const foot=m=>`<tr class="foot"><td>群體 CR</td>${GROUPS.map(g=>{const a=R[g][m.id];return `<td class="n${a.cr>0.1?' bad':''}">${a.w?a.cr.toFixed(3):'—'}</td><td></td>`}).join('')}</tr><tr class="foot"><td>納入份數 n</td>${GROUPS.map(g=>`<td class="n">${R[g][m.id].n}</td><td></td>`).join('')}</tr>`;
+  const rows=(m,lab)=>m.items.map((it,i)=>`<tr><td>${esc(lab(it))}</td>${GROUPS.map(g=>{const a=R[g][m.id];return `<td class="n">${pct(a.w&&a.w[i])}</td><td class="n">${a.w?rankOf(a.w)[i]:'—'}</td>`}).join('')}</tr>`).join('');
+  $('tCons').innerHTML=head+rows(MATS[0],x=>x)+foot(MATS[0]);
+  const ri=rankOf(gi),re=rankOf(ge),ra=rankOf(gAll);
+  $('tGlobal').innerHTML=`<tr><th>次準則</th><th class="n">內部人員</th><th class="n">排名</th><th class="n">外部客戶</th><th class="n">排名</th><th class="n">全體</th><th class="n">排名</th><th class="n">排名差</th></tr>`+
+    order.map(k=>{const d=ri[k]!=null&&re[k]!=null?ri[k]-re[k]:null;return `<tr><td>${esc(subs[k])}</td><td class="n">${pct(gi[k])}</td><td class="n">${ri[k]??'—'}</td><td class="n">${pct(ge[k])}</td><td class="n">${re[k]??'—'}</td><td class="n">${pct(gAll[k])}</td><td class="n">${ra[k]??'—'}</td><td class="n">${d==null?'—':(d>0?'+':'')+d}</td></tr>`}).join('');
+  $('locals').innerHTML=MATS.slice(1).map(m=>`<div><h3>${esc(m.id)}</h3><div class="scroll"><table>${head}${rows(m,short)}${foot(m)}</table></div></div>`).join('');
+  renderResp();renderDetail();
+}
+
+function renderResp(){
+  const v=$('view').value,rule=$('rule').value;
+  const list=RESP.filter(o=>v==='all'||(v==='fail'?failParts(o).length:v==='out'?whyOut(o):o.group===v));
+  $('tResp').innerHTML=`<tr><th>納入</th><th>編號</th><th>類別</th><th class="n">秒數</th>${MATS.map(m=>`<th class="n">${esc(m.id)} CR</th>`).join('')}<th>狀態</th></tr>`+
+    (list.length?list.map(o=>{const why=whyOut(o),fp=failParts(o);
+      const st=why?'排除：'+why:(rule==='part'&&fp.length?'部分納入（'+fp.join('、')+' 未納入）':'納入');
+      return `<tr class="${why?'out':''}"><td><input type="checkbox" data-id="${esc(o.id)}" ${o.sheetEx?'disabled title="已在試算表標記排除"':''} ${why&&(o.sheetEx||manual.has(o.id))?'':'checked'} aria-label="納入第 ${esc(o.no)} 份"></td><td>#${esc(o.no)}</td><td>${esc(o.group)}</td><td class="n">${o.dur}</td>${MATS.map(m=>{const p=o.parts[m.id];return `<td class="n${p&&p.cr>0.1?' bad':''}">${p?p.cr.toFixed(3):'—'}</td>`}).join('')}<td class="st">${esc(st)}</td></tr>`}).join(''):`<tr><td colspan="${MATS.length+5}" class="note">沒有符合條件的問卷。</td></tr>`);
+}
+
+const f3=x=>x>=1?x.toFixed(3):'1/'+(1/x).toFixed(3).replace(/\.?0+$/,'');
+function renderDetail(){
+  if(!LAST)return;const g=$('dG').value,m=MATS.find(x=>x.id===$('dM').value),a=LAST[g][m.id];
+  if(!a.w){$('detail').innerHTML='<p class="note">這個群體在此比較組沒有納入的問卷。</p>';return}
+  const lab=m.id==='構面'?m.items:m.items.map(short);
+  const Aw=a.A.map(r=>r.reduce((s,x,k)=>s+x*a.w[k],0));
+  $('detail').innerHTML=`<p>納入 <b>${a.n}</b> 份：${esc(a.ids.join('、'))}</p>
+<h3>群體判斷矩陣 A<sup>G</sup>（每格為 ${a.n} 份判斷值的幾何平均）</h3>
+<div class="scroll"><table><tr><th></th>${lab.map(l=>`<th class="n">${esc(l)}</th>`).join('')}<th class="n">權重 w</th><th class="n">(A<sup>G</sup>w)<sub>i</sub></th><th class="n">(A<sup>G</sup>w)<sub>i</sub> / w<sub>i</sub></th></tr>
+${a.A.map((r,i)=>`<tr><td>${esc(lab[i])}</td>${r.map(x=>`<td class="n">${x.toFixed(3)}</td>`).join('')}<td class="n"><b>${a.w[i].toFixed(4)}</b></td><td class="n">${Aw[i].toFixed(4)}</td><td class="n">${(Aw[i]/a.w[i]).toFixed(4)}</td></tr>`).join('')}</table></div>
+<div class="math">λ<sub>max</sub> = ${a.lam.toFixed(4)}，m = ${m.items.length}，CI = (${a.lam.toFixed(4)} − ${m.items.length}) / (${m.items.length} − 1) = ${a.ci.toFixed(4)}，CR = ${a.ci.toFixed(4)} / ${RI[m.items.length]} = <b>${a.cr.toFixed(4)}</b> ${a.cr<=0.1?'≦ 0.1，通過':'&gt; 0.1，未通過'}</div>`;
+}
+
+function table(){
+  const R=LAST,subs=MATS.slice(1).flatMap(m=>m.items),r4=x=>x==null?'':+x.toFixed(4);
+  const outs=RESP.map(o=>[o,whyOut(o)]).filter(x=>x[1]);
+  const T=[['AHP 群體分析結果（AIJ 幾何平均、特徵向量法）'],['讀取時間',FETCHED],['CR 處理規則',$('rule').selectedOptions[0].text],['最短填寫秒數',+$('minDur').value||0],['整份排除',outs.map(([o,w])=>`#${o.no}（${w}）`).join('；')],[]];
+  const blk=m=>{T.push([m.id==='構面'?'構面權重':m.id+' 局部權重'].concat(GROUPS.flatMap(g=>[g,'排名'])));
+    m.items.forEach((l,i)=>T.push([l].concat(GROUPS.flatMap(g=>{const a=R[g][m.id];return a.w?[r4(a.w[i]),rankOf(a.w)[i]]:['','']}))));
+    T.push(['λmax'].concat(GROUPS.flatMap(g=>[R[g][m.id].w?r4(R[g][m.id].lam):'',''])));
+    T.push(['群體 CR'].concat(GROUPS.flatMap(g=>[R[g][m.id].w?r4(R[g][m.id].cr):'',''])));
+    T.push(['納入份數 n'].concat(GROUPS.flatMap(g=>[R[g][m.id].n,''])));T.push([])};
+  blk(MATS[0]);
+  const gi=R['內部人員'].global,ge=R['外部客戶'].global,ga=R['全體'].global,ri=rankOf(gi),re=rankOf(ge),ra=rankOf(ga);
+  T.push(['次準則整體權重','內部人員','排名','外部客戶','排名','全體','排名','排名差（內−外）']);
+  subs.forEach((s,k)=>T.push([s,r4(gi[k]),ri[k]??'',r4(ge[k]),re[k]??'',r4(ga[k]),ra[k]??'',ri[k]!=null&&re[k]!=null?ri[k]-re[k]:'']));T.push([]);
+  MATS.slice(1).forEach(blk);
+  T.push(['個別問卷','類別','秒數'].concat(MATS.map(m=>m.id+' CR'),['狀態']));
+  RESP.forEach(o=>{const w=whyOut(o);T.push(['#'+o.no,o.group,o.dur].concat(MATS.map(m=>o.parts[m.id]?r4(o.parts[m.id].cr):''),[w?'排除：'+w:'納入']))});
+  return T;
+}
+
+function load(){
+  $('msg').textContent='讀取中…';
+  if(ENDPOINT){fetch(ENDPOINT+'?action=data').then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.error||'回應錯誤');parse(d);render();$('msg').textContent=''})
+    .catch(e=>{$('msg').textContent='讀取失敗：'+e.message+'。請確認回收程式已部署新版本。'})}
+  else{$('demo').hidden=false;parse(sample());render();$('msg').textContent=''}
+}
+function sample(){
+  let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  const SC=[1/9,1/7,1/5,1/3,1,3,5,7,9],snap=x=>SC.reduce((b,v)=>Math.abs(Math.log(v/x))<Math.abs(Math.log(b/x))?v:b,1);
+  const headers=['no','id','group','duration_sec','exclude'];for(let q=1;q<=25;q++)headers.push('q'+String(q).padStart(2,'0')+'_x');
+  const base={'內部人員':[[5,2,3,4,2],[4,2,2],[2,2,3],[1,3,2],[4,3,2],[2,3,2]],'外部客戶':[[5,3,4,2,3],[4,2,3],[2,3,2],[2,3,2],[2,4,2],[2,3,3]]};
+  const rows=[];for(let r=0;r<14;r++){const g=r<8?'內部人員':'外部客戶',row=[r+1,'DEMO'+(r+1),g,r===5?95:Math.round(240+rnd()*900),r===11?'Y':''];
+    MATS.forEach((m,mi)=>{const w=base[g][mi].map(v=>v*(0.85+rnd()*0.3));m.pairs.forEach(([i,j])=>row.push(snap(w[i]/w[j])))});rows.push(row)}
+  return {headers,rows,fetched:new Date().toISOString()};
+}
+
+$('dM').innerHTML=MATS.map(m=>`<option>${esc(m.id)}</option>`).join('');
+$('rule').addEventListener('change',render);
+$('minDur').addEventListener('input',render);
+$('view').addEventListener('change',renderResp);
+$('dG').addEventListener('change',renderDetail);
+$('dM').addEventListener('change',renderDetail);
+$('reload').addEventListener('click',load);
+document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){e.target.checked?manual.delete(id):manual.add(id);saveManual();render()}});
+$('exFail').addEventListener('click',()=>{RESP.forEach(o=>{if(failParts(o).length)manual.add(o.id)});saveManual();render()});
+$('incAll').addEventListener('click',()=>{manual.clear();saveManual();render()});
+$('copyEx').addEventListener('click',async()=>{const t=RESP.map(o=>[o,whyOut(o)]).filter(x=>x[1]).map(([o,w])=>`#${o.no}\t${o.group}\t${w}`).join('\n')||'目前沒有排除的問卷';
+  try{await navigator.clipboard.writeText(t);$('msg').textContent='已複製排除清單'}catch(e){$('msg').textContent='無法複製：'+t.replace(/\n/g,'；')}});
+$('dl').addEventListener('click',()=>{
+  if(!ENDPOINT){$('msg').textContent='展示模式：部署後可下載 CSV，用 Excel 直接開啟';return}
+  const csv='﻿'+table().map(r=>r.map(c=>{const v=String(c??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='AHP分析結果_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='已下載'});
+load();
+}
+</script>
+</body>
+</html>
